@@ -1,89 +1,36 @@
-# Frontend
+This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
-Owner: **Kaung** (scanner component by **Jayden**)
+## Getting Started
 
-The user-facing PWA for the food waste app. Mobile-first, installable, tested on Android.
+First, run the development server:
 
-## What this covers
-- App shell, navigation, responsive layout
-- PWA: manifest, service worker, install prompt, offline inventory
-- Screens: Inventory, Add Item, Expiring Soon, Recipes, Shopping List, Impact Dashboard
-- Notification opt-in UI
-
-## Tech
-- Next.js (React) + TypeScript
-- Styling: **[DECIDE: Tailwind / CSS modules]**
-- PWA: **[next-pwa or manual service worker]**
-- Data: a single `api.ts` wrapper with a mock switch
-
-## Setup
 ```bash
-git clone <repo-url>
-cd <repo>
-npm install
-cp .env.example .env.local
-npm run dev                  # http://localhost:3000
+npm run dev
+# or
+yarn dev
+# or
+pnpm dev
+# or
+bun dev
 ```
 
-### Mock mode
-Set in `.env.local`:
-```
-NEXT_PUBLIC_USE_MOCK=true    # uses /shared/mock.ts, no backend needed
-```
-Set to `false` to call the real `/api/*` endpoints. All screens go through `lib/api.ts`, so switching is a one-line change.
+Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-### Testing on a phone
-- Deployed link: open the Vercel URL on the Android phone
-- Local: use a tunnel (e.g. ngrok) because camera and service workers need HTTPS
-- Install test: Chrome menu -> "Add to Home screen"
+You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
-## Folder map
-```
-/app                     Pages and layouts
-/app/(screens)/...       Inventory, add, expiring, recipes, shopping, impact
-/components              Reusable UI (ItemCard, ExpiryBadge, etc.)
-/lib/api.ts              API wrapper with mock switch
-/lib/mockApi.ts          Mimics every endpoint using /shared/mock.ts
-/public/manifest.json    PWA manifest
-/public/sw.js            Service worker
-/scanner                 Jayden's <Scanner /> component (do not edit)
-/shared                  types.ts and mock.ts (Harneil owns)
-```
+This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
-## Screens checklist
-| Screen | Key requirements | Status |
-|---|---|---|
-| Inventory | Sorted by expiry, color-coded urgency, correct label per tier | [ ] |
-| Add Item | Scan, manual form, date correction, prompt when `needsUserDate` is true | [ ] |
-| Expiring Soon | Soonest first, clear "use now" cue | [ ] |
-| Recipes | Shows which expiring items each recipe rescues | [ ] |
-| Shopping List | Shows reason and what you already have | [ ] |
-| Impact Dashboard | Money saved, food rescued, streak | [ ] |
+## Learn More
 
-## UI rules (important for trust)
-- Strict tier shows **"Use by"**. Estimated tier shows **"Likely good until"** with an **Estimated** badge.
-- Every date shows its source badge: **Verified from label**, **Estimated**, or **Edited**.
-- Users can tap any date to correct it (this becomes `dateSource: "manual"`).
-- Never word anything as a guarantee of safety.
-- Every screen needs loading, error, and empty states.
+To learn more about Next.js, take a look at the following resources:
 
-## Integration points
-- **Scanner (Jayden):** `<Scanner onResult={(r: ScanResult) => ...} />`. Until it's ready, use a mock button that returns a fake `ScanResult`.
-- **Backend (Harneil):** endpoints listed in `PROJECT_BRIEF.md` Section 5.6.
-- **AI (Thejan):** `/api/ai/recipes` and `/api/ai/shopping-list`.
+- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
+- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
 
-## PWA checklist
-- [ ] Manifest with icons and theme color
-- [ ] Service worker registered
-- [ ] Inventory available offline
-- [ ] Install prompt works on Android
-- [ ] Push permission flow and test notification received
+You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-## Known issues / TODO
-- [ ] ...
+## Deploy on Vercel
 
-## Conventions
-- Branch per feature, PR into `main`, small frequent commits
-- Import types from `/shared/types.ts`, never redefine them
-- Mobile-first: design for a ~390px wide screen first
+The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
+Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
