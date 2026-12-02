@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import React, { useState } from "react";
-import { Scanner } from "../../../scanner/Scanner";
+import Scanner from "../../../scanner/Scanner";
 import type { ScanResult } from "../../../scanner/types";
 
 export default function DevScanPage() {
