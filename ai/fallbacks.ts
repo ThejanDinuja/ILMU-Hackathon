@@ -67,7 +67,7 @@ const RECIPE_TEMPLATES: RecipeTemplate[] = [
           : []),
       ],
       steps: [
-        "Boil water and cook the noodles with any protein or leafy greens in the final 1–2 minutes.",
+        "Boil water and cook the noodles with any protein or leafy greens in the final 1 to 2 minutes.",
         "Swirl in a beaten or whole egg until set, then stir through seasoning to taste.",
       ],
     }),
