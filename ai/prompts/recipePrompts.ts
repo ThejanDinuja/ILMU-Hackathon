@@ -1,4 +1,4 @@
-import type { UsableInventoryItem } from "./fallbacks";
+import type { UsableInventoryItem } from "../fallbacks";
 
 export const RECIPES_SYSTEM_PROMPT = `You are a practical home-cooking assistant that minimizes household food waste.
 Rules:
