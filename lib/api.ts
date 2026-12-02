@@ -1,15 +1,25 @@
 import { mockApi } from "./mockApi";
 import type {
-  CreateItemInput,
   EstimateRequest,
   EstimateResponse,
-  ExpiringItem,
   Item,
   Recipe,
   ShoppingListItem,
   Stats,
-  UpdateItemInput,
-} from "./tempShared";
+} from "@/shared/types";
+
+export type ExpiringItem = Item & { isExpired: boolean };
+
+export type CreateItemInput = Omit<
+  Item,
+  "id" | "createdAt" | "status" | "outcomeAt" | "tier" | "purchaseDate"
+> & {
+  purchaseDate?: string;
+};
+
+export type UpdateItemInput = Partial<
+  Omit<Item, "id" | "createdAt" | "status" | "tier">
+>;
 
 const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "false";
 
@@ -24,7 +34,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error((data as { error?: string }).error || `Request failed (${res.status})`);
+    throw new Error(
+      (data as { error?: string }).error || `Request failed (${res.status})`
+    );
   }
   return data as T;
 }
@@ -43,7 +55,10 @@ export const api = {
   updateItem(id: string, patch: UpdateItemInput): Promise<{ item: Item }> {
     return USE_MOCK
       ? mockApi.updateItem(id, patch)
-      : request(`/api/items/${id}`, { method: "PATCH", body: JSON.stringify(patch) });
+      : request(`/api/items/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify(patch),
+        });
   },
 
   deleteItem(id: string): Promise<{ ok: true }> {
@@ -77,10 +92,15 @@ export const api = {
   estimateExpiry(req: EstimateRequest): Promise<{ estimate: EstimateResponse }> {
     return USE_MOCK
       ? mockApi.estimateExpiry(req)
-      : request("/api/expiry/estimate", { method: "POST", body: JSON.stringify(req) });
+      : request("/api/expiry/estimate", {
+          method: "POST",
+          body: JSON.stringify(req),
+        });
   },
 
-  subscribeNotifications(subscription: PushSubscriptionJSON): Promise<{ ok: true }> {
+  subscribeNotifications(
+    subscription: PushSubscriptionJSON
+  ): Promise<{ ok: true }> {
     return USE_MOCK
       ? mockApi.subscribeNotifications(subscription)
       : request("/api/notifications/subscribe", {

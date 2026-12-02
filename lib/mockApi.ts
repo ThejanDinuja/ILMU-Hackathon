@@ -1,34 +1,31 @@
-import {
+import type {
   Category,
-  CreateItemInput,
   EstimateRequest,
   EstimateResponse,
-  ExpiringItem,
   Item,
   Recipe,
   ShoppingListItem,
   Stats,
-  UpdateItemInput,
-  createInitialMockItems,
-  daysFromToday,
-  getTierForCategory,
-  todayKL,
-} from "./tempShared";
+} from "@/shared/types";
+import { daysFromToday, todayKL } from "@/shared/dates";
+import { getMockItems } from "@/shared/mock";
+import { tierForCategory } from "@/lib/tiers";
+import type { CreateItemInput, ExpiringItem, UpdateItemInput } from "./api";
 
-const STORAGE_KEY = "foodwaste_mock_items_v1";
+const STORAGE_KEY = "foodwaste_mock_items_v2";
 
 function loadItems(): Item[] {
-  if (typeof window === "undefined") return createInitialMockItems();
+  if (typeof window === "undefined") return getMockItems();
   const raw = window.localStorage.getItem(STORAGE_KEY);
   if (!raw) {
-    const initial = createInitialMockItems();
+    const initial = getMockItems();
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
     return initial;
   }
   try {
     return JSON.parse(raw) as Item[];
   } catch {
-    return createInitialMockItems();
+    return getMockItems();
   }
 }
 
@@ -42,7 +39,10 @@ function delay(ms = 120): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function inferCategory(name: string, hint?: string): {
+function inferCategory(
+  name: string,
+  hint?: string
+): {
   category: Category;
   days: number;
   confidence: number;
@@ -72,7 +72,6 @@ function inferCategory(name: string, hint?: string): {
   if (/juice|soda|drink|tea|coffee/.test(text))
     return { category: "beverage", days: 14, confidence: 0.8, foodkeeperId: 111 };
 
-  // Low-confidence fallback (< 0.6 triggers needsUserDate)
   return { category: "other", days: 2, confidence: 0.4 };
 }
 
@@ -91,7 +90,7 @@ export const mockApi = {
     const newItem: Item = {
       ...input,
       id: crypto.randomUUID(),
-      tier: getTierForCategory(input.category),
+      tier: tierForCategory(input.category),
       purchaseDate: input.purchaseDate || todayKL(),
       status: "active",
       createdAt: new Date().toISOString(),
@@ -115,8 +114,10 @@ export const mockApi = {
       createdAt: current.createdAt,
       status: current.status,
       category: nextCategory,
-      tier: getTierForCategory(nextCategory),
-      dateSource: patch.expiryDate ? "manual" : (patch.dateSource ?? current.dateSource),
+      tier: tierForCategory(nextCategory),
+      dateSource: patch.expiryDate
+        ? "manual"
+        : (patch.dateSource ?? current.dateSource),
     };
 
     items[idx] = updated;
@@ -189,10 +190,12 @@ export const mockApi = {
     return { items: matching };
   },
 
-  async estimateExpiry(req: EstimateRequest): Promise<{ estimate: EstimateResponse }> {
+  async estimateExpiry(
+    req: EstimateRequest
+  ): Promise<{ estimate: EstimateResponse }> {
     await delay(200);
     const match = inferCategory(req.name, req.categoryHint);
-    const tier = getTierForCategory(match.category);
+    const tier = tierForCategory(match.category);
 
     if (req.labelExpiryDate) {
       return {
@@ -249,7 +252,6 @@ export const mockApi = {
       return { stats: { itemsEaten: 0, itemsWasted: 0, streakDays: 0 } };
     }
 
-    // Count consecutive days back from today with no wasted items
     const wastedDates = new Set(
       items
         .filter((i) => i.status === "wasted" && i.outcomeAt)
@@ -279,7 +281,8 @@ export const mockApi = {
     const usable = inventory.filter(
       (i) => i.status === "active" && !(i.tier === "strict" && i.expiryDate < today)
     );
-    const findBy = (re: RegExp) => usable.find((i) => re.test(i.name.toLowerCase()));
+    const findBy = (re: RegExp) =>
+      usable.find((i) => re.test(i.name.toLowerCase()));
 
     const chicken = findBy(/chicken/);
     const spinach = findBy(/spinach/);
@@ -289,62 +292,43 @@ export const mockApi = {
 
     const recipes: Recipe[] = [
       {
-        id: "r-1",
-        title: "Garlic Chicken & Spinach Rice Bowl",
+        id: "recipe-1",
+        title: "Chicken and spinach stir-fry",
         servings: 2,
         timeMinutes: 20,
         ingredients: [
-          { name: "Chicken breast", amount: "300g", fromInventoryItemId: chicken?.id, missing: !chicken },
+          { name: "Chicken breast", amount: "300 g", fromInventoryItemId: chicken?.id, missing: !chicken },
           { name: "Baby spinach", amount: "1 pack", fromInventoryItemId: spinach?.id, missing: !spinach },
-          { name: "Jasmine rice", amount: "1 cup", fromInventoryItemId: rice?.id, missing: !rice },
+          { name: "Jasmine rice", amount: "200 g", fromInventoryItemId: rice?.id, missing: !rice },
           { name: "Garlic", amount: "3 cloves", missing: true },
           { name: "Soy sauce", amount: "2 tbsp", missing: true },
         ],
         steps: [
-          "Cook jasmine rice according to package directions.",
-          "Dice chicken breast and sear in a hot pan for 6–7 minutes until cooked through.",
-          "Add minced garlic and soy sauce, toss for 1 minute.",
-          "Fold in baby spinach until just wilted and serve over rice.",
+          "Cook the rice.",
+          "Slice the chicken and stir-fry with garlic until cooked through.",
+          "Add the spinach and soy sauce, toss until wilted, and serve over rice.",
         ],
         usesExpiringItemIds: [chicken?.id, spinach?.id].filter(Boolean) as string[],
-        wasteScore: 0.94,
+        wasteScore: 0.9,
       },
       {
-        id: "r-2",
-        title: "Creamy Spinach & Egg Omelette",
+        id: "recipe-2",
+        title: "Spinach omelette",
         servings: 1,
         timeMinutes: 10,
         ingredients: [
-          { name: "Eggs", amount: "3 pcs", fromInventoryItemId: eggs?.id, missing: !eggs },
-          { name: "Whole milk", amount: "50 ml", fromInventoryItemId: milk?.id, missing: !milk },
+          { name: "Eggs", amount: "3", fromInventoryItemId: eggs?.id, missing: !eggs },
           { name: "Baby spinach", amount: "1 handful", fromInventoryItemId: spinach?.id, missing: !spinach },
-          { name: "Butter", amount: "1 tbsp", missing: true },
+          { name: "Whole milk", amount: "50 ml", fromInventoryItemId: milk?.id, missing: !milk },
+          { name: "Cheddar cheese", amount: "30 g", missing: true },
         ],
         steps: [
-          "Whisk eggs with milk, salt, and pepper.",
-          "Melt butter in a non-stick skillet over medium heat and wilt spinach.",
-          "Pour in egg mixture, cook until set, fold and serve.",
+          "Whisk the eggs with the milk.",
+          "Wilt the spinach in a pan, pour in the eggs and cook until set.",
+          "Add the cheese, fold and serve.",
         ],
-        usesExpiringItemIds: [milk?.id, spinach?.id].filter(Boolean) as string[],
-        wasteScore: 0.82,
-      },
-      {
-        id: "r-3",
-        title: "Simple Egg Fried Rice",
-        servings: 2,
-        timeMinutes: 15,
-        ingredients: [
-          { name: "Jasmine rice", amount: "2 cups cooked", fromInventoryItemId: rice?.id, missing: !rice },
-          { name: "Eggs", amount: "2 pcs", fromInventoryItemId: eggs?.id, missing: !eggs },
-          { name: "Spring onion", amount: "2 stalks", missing: true },
-        ],
-        steps: [
-          "Scramble eggs in a hot wok and set aside.",
-          "Stir-fry day-old rice over high heat for 3 minutes.",
-          "Return eggs, season with soy sauce, and top with spring onions.",
-        ],
-        usesExpiringItemIds: [eggs?.id].filter(Boolean) as string[],
-        wasteScore: 0.55,
+        usesExpiringItemIds: [spinach?.id, milk?.id].filter(Boolean) as string[],
+        wasteScore: 0.7,
       },
     ];
 
