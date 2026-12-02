@@ -5,7 +5,7 @@ import {
   type MinimalInventoryItem,
   type UsableInventoryItem,
 } from "./fallbacks";
-import { buildRecipesUserPrompt, RECIPES_SYSTEM_PROMPT } from "./prompts/recipePrompts";
+import { buildRecipesUserPrompt, RECIPES_SYSTEM_PROMPT } from "./prompts/recipePrompt";
 import { recipesOutputSchema } from "./schemas";
 
 export type RecipeGenerationMode = "expiry_first" | "available";
