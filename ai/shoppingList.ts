@@ -1,128 +1,74 @@
-import type { Item, Recipe, ShoppingListItem } from "@/shared/types";
-import { filterUsableItems } from "./recipes";
+import { z } from "zod";
 import { callLLM, extractJsonObject } from "./LLM";
-import { buildShoppingUserPrompt, SHOPPING_SYSTEM_PROMPT } from "./prompts/shoppingPrompt";
-import { shoppingListOutputSchema } from "./schemas";
-import type { UsableInventoryItem } from "./fallbacks";
+import { shoppingListItemSchema } from "./schemas";
+import type { TestingLLMOverride } from "./testing/override";
+import type { Item, Recipe } from "@/shared/types";
 
-function normalizeName(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\b(fresh|organic|baby|large|small|sliced|chopped|cooked|raw|frozen)\b/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+export interface ShoppingListEntry {
+  name: string;
+  quantity: number;
+  unit: string;
+  reason: string;
+  alreadyHave: number;
 }
 
-function findMatchingStockItem(
-  ingredientName: string,
-  usableInventory: UsableInventoryItem[]
-): UsableInventoryItem | undefined {
-  const target = normalizeName(ingredientName);
-  if (!target) return undefined;
-
-  return usableInventory.find((inv) => {
-    const invNorm = normalizeName(inv.name);
-    if (!invNorm) return false;
-    if (invNorm === target || invNorm.includes(target) || target.includes(invNorm)) {
-      return true;
-    }
-    const targetTokens = target.split(" ").filter((t) => t.length > 2);
-    const invTokens = new Set(invNorm.split(" ").filter((t) => t.length > 2));
-    return targetTokens.some((tok) => invTokens.has(tok));
-  });
-}
-
-function buildFallbackShoppingList(
-  usableInventory: UsableInventoryItem[],
-  plannedRecipes: Recipe[]
-): ShoppingListItem[] {
-  const aggregated = new Map<string, ShoppingListItem>();
-
-  for (const recipe of plannedRecipes) {
-    for (const ing of recipe.ingredients) {
-      const stockMatch = findMatchingStockItem(ing.name, usableInventory);
-      const isExplicitlyMissing = ing.missing === true;
-      const isUnmatchedStock = !stockMatch && !ing.fromInventoryItemId;
-
-      if (!isExplicitlyMissing && !isUnmatchedStock) {
-        continue;
-      }
-
-      const key = normalizeName(ing.name) || ing.name.toLowerCase();
-      const existing = aggregated.get(key);
-      const alreadyHaveQty = stockMatch ? stockMatch.quantity : 0;
-
-      if (existing) {
-        existing.quantity = Number((existing.quantity + 1).toFixed(2));
-        if (!existing.reason.includes(recipe.title)) {
-          existing.reason = `${existing.reason}; also needed for ${recipe.title}`;
-        }
-      } else {
-        aggregated.set(key, {
-          name: ing.name.trim(),
-          quantity: 1,
-          unit: stockMatch?.unit || "pack",
-          reason: `Needed for ${recipe.title}; you have ${alreadyHaveQty} ${stockMatch?.unit || ""}`.trim(),
-          alreadyHave: alreadyHaveQty,
-        });
-      }
-    }
-  }
-
-  return Array.from(aggregated.values());
-}
+const shoppingListResponseSchema = z.object({
+  list: z.array(shoppingListItemSchema),
+});
 
 export async function generateShoppingList(
   inventory: Item[],
-  plannedRecipes: Recipe[]
-): Promise<ShoppingListItem[]> {
-  const usableInventory = filterUsableItems(inventory);
+  plannedRecipes: Recipe[],
+  override?: TestingLLMOverride
+): Promise<ShoppingListEntry[]> {
+  const activeItems = inventory.filter((item) => item.status === "active");
 
-  if (!Array.isArray(plannedRecipes) || plannedRecipes.length === 0) {
-    return [];
+  const systemPrompt = [
+    "You generate a consolidated grocery shopping list from planned recipes and current active inventory.",
+    "Subtract quantities already available in active inventory (alreadyHave) and do not add items already covered unless more is needed.",
+    "Include clear reasons referencing the planned recipe(s) and what the user already has.",
+    'Respond ONLY with a JSON object of shape: {"list":[{"name":string,"quantity":number,"unit":string,"reason":string,"alreadyHave":number}]}.',
+  ].join(" ");
+
+  const userPrompt = JSON.stringify({
+    activeInventory: activeItems.map((i) => ({
+      id: i.id,
+      name: i.name,
+      category: i.category,
+      quantity: i.quantity,
+      unit: i.unit,
+      expiryDate: i.expiryDate,
+    })),
+    plannedRecipes: plannedRecipes.map((r) => ({
+      id: r.id,
+      title: r.title,
+      servings: r.servings,
+      ingredients: r.ingredients,
+    })),
+  });
+
+  const res = await callLLM({
+    systemPrompt,
+    userPrompt,
+    jsonMode: true,
+    temperature: 0.2,
+    ...override,
+  });
+
+  const rawJson = extractJsonObject(res.text);
+  const parsed = shoppingListResponseSchema.safeParse(rawJson);
+
+  if (!parsed.success) {
+    throw new Error(
+      `Invalid shopping list response: ${parsed.error.issues[0]?.message ?? "schema mismatch"}`
+    );
   }
 
-  const userPrompt = buildShoppingUserPrompt(usableInventory, plannedRecipes);
-
-  try {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const res = await callLLM({
-        systemPrompt: SHOPPING_SYSTEM_PROMPT,
-        userPrompt,
-        jsonMode: true,
-        temperature: 0.2,
-      });
-
-      try {
-        const json = extractJsonObject(res.text);
-        const parsed = shoppingListOutputSchema.safeParse(json);
-        if (parsed.success) {
-          return parsed.data.list.map((entry) => {
-            const matched = findMatchingStockItem(entry.name, usableInventory);
-            const alreadyHave =
-              typeof entry.alreadyHave === "number"
-                ? entry.alreadyHave
-                : matched
-                  ? matched.quantity
-                  : 0;
-
-            return {
-              name: entry.name.trim(),
-              quantity: Number(Math.max(0.1, entry.quantity).toFixed(2)),
-              unit: entry.unit.trim() || matched?.unit || "unit",
-              reason: entry.reason.trim(),
-              alreadyHave,
-            };
-          });
-        }
-      } catch {
-        // Retry once on invalid JSON or schema mismatch
-      }
-    }
-  } catch {
-    // Fall back to deterministic stock subtraction if LLM providers fail
-  }
-
-  return buildFallbackShoppingList(usableInventory, plannedRecipes);
+  return parsed.data.list.map((entry) => ({
+    name: entry.name,
+    quantity: Math.max(0, entry.quantity),
+    unit: entry.unit,
+    reason: entry.reason,
+    alreadyHave: Math.max(0, entry.alreadyHave ?? 0),
+  }));
 }

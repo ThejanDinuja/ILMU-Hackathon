@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { matchItem } from "@/ai/match";
+import { getTestingLLMOverride } from "@/ai/testing/override";
 
 const matchRequestSchema = z.object({
   name: z.string().trim().min(1, "Item name is required"),
@@ -19,7 +20,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const match = await matchItem(parsed.data.name, parsed.data.categoryHint);
+    const override = getTestingLLMOverride(req);
+    const match = await matchItem(
+      parsed.data.name,
+      parsed.data.categoryHint,
+      override
+    );
+
     return NextResponse.json({ match }, { status: 200 });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to match item";

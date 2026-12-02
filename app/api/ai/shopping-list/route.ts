@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { generateShoppingList } from "@/ai/shoppingList";
 import { CATEGORIES, recipeSchema } from "@/ai/schemas";
+import { getTestingLLMOverride } from "@/ai/testing/override";
 import type { Item, Recipe } from "@/shared/types";
 
 const itemSchema = z.object({
@@ -40,9 +41,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const override = getTestingLLMOverride(req);
     const list = await generateShoppingList(
       parsed.data.inventory as Item[],
-      parsed.data.plannedRecipes as Recipe[]
+      parsed.data.plannedRecipes as Recipe[],
+      override
     );
 
     return NextResponse.json({ list }, { status: 200 });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { generateRecipes } from "@/ai/recipes";
 import { CATEGORIES } from "@/ai/schemas";
+import { getTestingLLMOverride } from "@/ai/testing/override";
 import type { Item } from "@/shared/types";
 
 const itemSchema = z.object({
@@ -43,16 +44,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const recipes = await generateRecipes(parsed.data.inventory as Item[], {
-      preferences: parsed.data.preferences,
-      servings: parsed.data.servings,
-      mode: parsed.data.mode,
-      craving: parsed.data.craving,
-    });
+    const override = getTestingLLMOverride(req);
+    const recipes = await generateRecipes(
+      parsed.data.inventory as Item[],
+      {
+        preferences: parsed.data.preferences,
+        servings: parsed.data.servings,
+        mode: parsed.data.mode,
+        craving: parsed.data.craving,
+      },
+      override
+    );
 
     return NextResponse.json({ recipes }, { status: 200 });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to generate recipes";
+    const message =
+      err instanceof Error ? err.message : "Failed to generate recipes";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
