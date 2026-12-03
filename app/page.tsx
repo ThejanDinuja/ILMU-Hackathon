@@ -5,6 +5,7 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import type { Item } from "@/shared/types";
 import { ItemCard } from "@/components/ItemCard";
+import { PushSubscribeButton } from "@/components/PushSubscribeButton";
 import {
   EmptyState,
   ErrorState,
@@ -62,6 +63,8 @@ export default function InventoryPage() {
           {items.length} active
         </span>
       </div>
+
+      <PushSubscribeButton />
 
       {loading && <LoadingState label="Loading your kitchen..." />}
       {!loading && error && <ErrorState message={error} onRetry={load} />}
