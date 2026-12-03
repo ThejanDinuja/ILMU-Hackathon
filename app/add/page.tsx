@@ -43,11 +43,7 @@ export default function AddItemPage() {
   const [unit, setUnit] = useState("pcs");
   const [storage, setStorage] = useState<StorageType>("fridge");
   const [category, setCategory] = useState<Category>("produce");
- const [expiryDate, setExpiryDate] = useState("");
-
-useEffect(() => {
-  setExpiryDate(todayKL());
-}, []);
+  const [expiryDate, setExpiryDate] = useState("");
   const [dateSource, setDateSource] = useState<DateSource>("manual");
 
   const [categoryHint, setCategoryHint] = useState<string | undefined>();
@@ -58,6 +54,10 @@ useEffect(() => {
   const [estimating, setEstimating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setExpiryDate(todayKL());
+  }, []);
 
   async function runEstimate(params: {
     itemName: string;
@@ -156,24 +156,27 @@ useEffect(() => {
     }
   }
 
+  const fieldClass =
+    "w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-emerald-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100";
+
   return (
-    <section className="space-y-4">
+    <section className="mx-auto max-w-xl space-y-4">
       <div>
-        <h1 className="text-xl font-bold">Add Item</h1>
-        <p className="text-xs text-neutral-500">
+        <h1 className="text-xl font-bold md:text-2xl">Add Item</h1>
+        <p className="text-xs text-neutral-500 dark:text-neutral-400">
           Scan a barcode/label or enter details manually
         </p>
       </div>
 
       {/* Mode toggle */}
-      <div className="grid grid-cols-2 gap-2 rounded-xl border border-neutral-200 bg-white p-1.5">
+      <div className="grid grid-cols-2 gap-2 rounded-xl border border-neutral-200 bg-white p-1.5 dark:border-neutral-800 dark:bg-neutral-900">
         <button
           type="button"
           onClick={() => setMode("manual")}
           className={`rounded-lg py-2 text-xs font-medium transition-colors ${
             mode === "manual"
               ? "bg-emerald-600 text-white"
-              : "text-neutral-600 hover:bg-neutral-100"
+              : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
           }`}
         >
           Manual Form
@@ -184,7 +187,7 @@ useEffect(() => {
           className={`rounded-lg py-2 text-xs font-medium transition-colors ${
             mode === "scan"
               ? "bg-emerald-600 text-white"
-              : "text-neutral-600 hover:bg-neutral-100"
+              : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
           }`}
         >
           Scan Barcode / Label
@@ -192,29 +195,29 @@ useEffect(() => {
       </div>
 
       {mode === "scan" ? (
-        <div className="rounded-xl border border-neutral-200 bg-white p-3">
+        <div className="rounded-xl border border-neutral-200 bg-white p-3 text-neutral-900 dark:border-neutral-800">
           <Scanner onResult={handleScanResult} />
         </div>
       ) : (
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4"
+          className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
         >
           {scanBanner && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300">
               {scanBanner}
             </div>
           )}
 
           {error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
               {error}
             </div>
           )}
 
           {/* Name */}
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-neutral-700">
+            <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
               Item name
             </label>
             <input
@@ -223,14 +226,14 @@ useEffect(() => {
               placeholder="e.g. Chicken breast, Whole milk, Spinach"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              className={fieldClass}
             />
           </div>
 
           {/* Quantity & Unit */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-neutral-700">
+              <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
                 Quantity
               </label>
               <input
@@ -240,18 +243,18 @@ useEffect(() => {
                 required
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                className={fieldClass}
               />
             </div>
 
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-neutral-700">
+              <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
                 Unit
               </label>
               <select
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
-                className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                className={fieldClass}
               >
                 {UNITS.map((u) => (
                   <option key={u} value={u}>
@@ -265,13 +268,13 @@ useEffect(() => {
           {/* Storage & Category */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-neutral-700">
+              <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
                 Storage
               </label>
               <select
                 value={storage}
                 onChange={(e) => setStorage(e.target.value as StorageType)}
-                className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm capitalize focus:border-emerald-500 focus:outline-none"
+                className={`${fieldClass} capitalize`}
               >
                 {STORAGES.map((s) => (
                   <option key={s} value={s}>
@@ -282,13 +285,13 @@ useEffect(() => {
             </div>
 
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-neutral-700">
+              <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
                 Category
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as Category)}
-                className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm capitalize focus:border-emerald-500 focus:outline-none"
+                className={`${fieldClass} capitalize`}
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -311,14 +314,14 @@ useEffect(() => {
                 labelDate: labelExpiryDate,
               })
             }
-            className="w-full rounded-lg border border-emerald-200 bg-emerald-50 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+            className="w-full rounded-lg border border-emerald-200 bg-emerald-50 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-950"
           >
             {estimating ? "Estimating..." : "Auto-estimate category & expiry"}
           </button>
 
           {/* Estimate warning banner */}
           {estimate?.needsUserDate && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300">
               <p className="font-medium">Please verify the printed date</p>
               <p className="mt-0.5">
                 {estimate.note ??
@@ -330,10 +333,10 @@ useEffect(() => {
           {/* Expiry date */}
           <div className="space-y-1">
             <div className="flex items-center justify-between">
-              <label className="block text-xs font-medium text-neutral-700">
+              <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
                 Expiry date
               </label>
-              <span className="text-[11px] text-neutral-500 capitalize">
+              <span className="text-[11px] capitalize text-neutral-500 dark:text-neutral-400">
                 Source: {dateSource}
               </span>
             </div>
@@ -345,7 +348,7 @@ useEffect(() => {
                 setExpiryDate(e.target.value);
                 setDateSource("manual");
               }}
-              className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              className={fieldClass}
             />
           </div>
 

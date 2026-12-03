@@ -1,24 +1,35 @@
+self.addEventListener("install", () => {
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
 self.addEventListener("push", (event) => {
-  if (!event.data) return;
-
-  let data = {};
-  try {
-    data = event.data.json();
-  } catch {
-    data = { title: "PantryPal Reminder", body: event.data.text() };
-  }
-
-  const title = data.title || "PantryPal Expiry Reminder";
-  const options = {
-    body: data.body || "You have pantry items expiring soon.",
-    icon: data.icon || "/icon-192.png",
-    badge: data.badge || "/icon-192.png",
-    data: {
-      url: data.url || "/",
-    },
+  let payload = {
+    title: "FreshKeep",
+    body: "You have items expiring soon!",
+    url: "/expiring",
   };
 
-  event.waitUntil(self.registration.showNotification(title, options));
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    } catch {
+      payload.body = event.data.text() || payload.body;
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/icon.svg",
+      badge: "/icon.svg",
+      data: { url: payload.url || "/" },
+    })
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {

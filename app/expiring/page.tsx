@@ -63,8 +63,8 @@ export default function ExpiringPage() {
     <section className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold">Expiring Soon</h1>
-          <p className="text-xs text-neutral-500">
+          <h1 className="text-xl font-bold md:text-2xl">Expiring Soon</h1>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
             Use these first to prevent waste
           </p>
         </div>
@@ -79,7 +79,7 @@ export default function ExpiringPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-white p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900">
         <div className="flex items-center gap-1.5">
           {DAY_OPTIONS.map((d) => (
             <button
@@ -88,7 +88,7 @@ export default function ExpiringPage() {
               className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
                 days === d
                   ? "bg-emerald-600 text-white"
-                  : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
+                  : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
               }`}
             >
               Next {d}d
@@ -96,7 +96,7 @@ export default function ExpiringPage() {
           ))}
         </div>
 
-        <label className="flex cursor-pointer items-center gap-1.5 text-xs text-neutral-700">
+        <label className="flex cursor-pointer items-center gap-1.5 text-xs text-neutral-700 dark:text-neutral-300">
           <input
             type="checkbox"
             checked={includeExpired}
@@ -116,7 +116,7 @@ export default function ExpiringPage() {
           action={
             <Link
               href="/"
-              className="inline-block rounded-lg border border-neutral-300 px-4 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+              className="inline-block rounded-lg border border-neutral-300 px-4 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
             >
               View full pantry
             </Link>
@@ -126,37 +126,41 @@ export default function ExpiringPage() {
 
       {!loading && !error && expiredItems.length > 0 && (
         <div className="space-y-2.5">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-red-700">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-red-700 dark:text-red-400">
             Expired ({expiredItems.length})
           </h2>
-          {expiredItems.map((item) => (
-            <ItemCard
-              key={item.id}
-              item={item}
-              busy={busyId === item.id}
-              onEaten={(id) => handleAction(id, "eaten")}
-              onWasted={(id) => handleAction(id, "wasted")}
-              onDelete={(id) => handleAction(id, "delete")}
-            />
-          ))}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {expiredItems.map((item) => (
+              <ItemCard
+                key={item.id}
+                item={item}
+                busy={busyId === item.id}
+                onEaten={(id) => handleAction(id, "eaten")}
+                onWasted={(id) => handleAction(id, "wasted")}
+                onDelete={(id) => handleAction(id, "delete")}
+              />
+            ))}
+          </div>
         </div>
       )}
 
       {!loading && !error && soonItems.length > 0 && (
         <div className="space-y-2.5">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-amber-700">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
             Expiring within {days} days ({soonItems.length})
           </h2>
-          {soonItems.map((item) => (
-            <ItemCard
-              key={item.id}
-              item={item}
-              busy={busyId === item.id}
-              onEaten={(id) => handleAction(id, "eaten")}
-              onWasted={(id) => handleAction(id, "wasted")}
-              onDelete={(id) => handleAction(id, "delete")}
-            />
-          ))}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {soonItems.map((item) => (
+              <ItemCard
+                key={item.id}
+                item={item}
+                busy={busyId === item.id}
+                onEaten={(id) => handleAction(id, "eaten")}
+                onWasted={(id) => handleAction(id, "wasted")}
+                onDelete={(id) => handleAction(id, "delete")}
+              />
+            ))}
+          </div>
         </div>
       )}
     </section>
