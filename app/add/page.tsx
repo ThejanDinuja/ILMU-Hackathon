@@ -1,38 +1,60 @@
 ﻿"use client";
 
-import React, { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import Scanner from "@/scanner/Scanner";
 import type { ScanResult } from "@/scanner/types";
 import { api } from "@/lib/api";
-import {
-  CATEGORIES,
-  STORAGES,
-  type Category,
-  type DateSource,
-  type Storage,
+import type {
+  Category,
+  DateSource,
+  EstimateResponse,
+  Item,
 } from "@/shared/types";
-import { daysFromToday, isISODate } from "@/shared/dates";
+import { isISODate, todayKL } from "@/shared/dates";
+
+type StorageType = Item["storage"];
+
+const CATEGORIES: Category[] = [
+  "produce",
+  "dairy",
+  "meat",
+  "poultry",
+  "fish",
+  "eggs",
+  "deli",
+  "leftovers",
+  "bread",
+  "pantry",
+  "frozen",
+  "beverage",
+  "other",
+];
+
+const STORAGES: StorageType[] = ["fridge", "freezer", "pantry", "counter"];
+const UNITS = ["pcs", "g", "kg", "ml", "L", "pack", "box", "bottle"];
 
 export default function AddItemPage() {
   const router = useRouter();
+  const [mode, setMode] = useState<"manual" | "scan">("manual");
 
   const [name, setName] = useState("");
-  const [category, setCategory] = useState<Category>("other");
-  const [quantity, setQuantity] = useState<number>(1);
-  const [unit, setUnit] = useState<string>("pack");
-  const [storage, setStorage] = useState<Storage>("fridge");
-  const [expiryDate, setExpiryDate] = useState<string>(daysFromToday(7));
-  const [dateSource, setDateSource] = useState<DateSource>("estimated");
-  const [barcode, setBarcode] = useState<string | undefined>(undefined);
-  const [foodkeeperId, setFoodkeeperId] = useState<number | undefined>(
-    undefined
-  );
-  const [estimateNote, setEstimateNote] = useState<string | undefined>(
-    undefined
-  );
-  const [needsUserDate, setNeedsUserDate] = useState<boolean>(false);
+  const [quantity, setQuantity] = useState("1");
+  const [unit, setUnit] = useState("pcs");
+  const [storage, setStorage] = useState<StorageType>("fridge");
+  const [category, setCategory] = useState<Category>("produce");
+  const [expiryDate, setExpiryDate] = useState("");
+
+  useEffect(() => {
+    setExpiryDate((prev) => prev || todayKL());
+  }, []);
+
+  const [dateSource, setDateSource] = useState<DateSource>("manual");
+  const [barcode, setBarcode] = useState<string | undefined>();
+  const [categoryHint, setCategoryHint] = useState<string | undefined>();
+  const [labelExpiryDate, setLabelExpiryDate] = useState<string | undefined>();
+  const [estimate, setEstimate] = useState<EstimateResponse | null>(null);
+  const [scanBanner, setScanBanner] = useState<string | null>(null);
 
   const [estimating, setEstimating] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -40,32 +62,31 @@ export default function AddItemPage() {
 
   async function runEstimate(params: {
     itemName: string;
-    itemStorage: Storage;
-    categoryHint?: string;
-    labelExpiryDate?: string;
+    itemStorage: StorageType;
+    hint?: string;
+    labelDate?: string;
   }) {
-    const trimmedName = params.itemName.trim();
-    if (!trimmedName) return;
+    if (!params.itemName.trim()) {
+      setError("Enter an item name first to estimate its expiry.");
+      return;
+    }
 
     setEstimating(true);
     setError(null);
     try {
-      const { estimate } = await api.estimateExpiry({
-        name: trimmedName,
+      const { estimate: res } = await api.estimateExpiry({
+        name: params.itemName.trim(),
         storage: params.itemStorage,
-        categoryHint: params.categoryHint,
-        labelExpiryDate: params.labelExpiryDate,
+        categoryHint: params.hint,
+        labelExpiryDate: params.labelDate,
       });
-
-      setCategory(estimate.category);
-      setExpiryDate(estimate.expiryDate);
-      setDateSource(estimate.dateSource);
-      setFoodkeeperId(estimate.foodkeeperId);
-      setEstimateNote(estimate.note);
-      setNeedsUserDate(estimate.needsUserDate);
+      setEstimate(res);
+      setCategory(res.category);
+      setExpiryDate(res.expiryDate);
+      setDateSource(res.dateSource);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not estimate expiry date"
+        err instanceof Error ? err.message : "Failed to estimate expiry"
       );
     } finally {
       setEstimating(false);
@@ -73,46 +94,50 @@ export default function AddItemPage() {
   }
 
   async function handleScanResult(result: ScanResult) {
-    const nextName = result.name?.trim() || name.trim();
-    if (result.name?.trim()) {
-      setName(result.name.trim());
-    }
-    if (result.barcode) {
-      setBarcode(result.barcode);
-    }
-
+    const scannedName = result.name?.trim() || result.brand?.trim() || "";
+    const hint = result.categoryHint ?? undefined;
     const validLabelDate =
       result.labelExpiryDate && isISODate(result.labelExpiryDate)
         ? result.labelExpiryDate
         : undefined;
 
-    if (validLabelDate) {
+    if (scannedName) setName(scannedName);
+    if (result.barcode) setBarcode(result.barcode);
+    setCategoryHint(hint);
+    setLabelExpiryDate(validLabelDate);
+    setScanBanner(
+      scannedName
+        ? `Scanned: ${scannedName}${validLabelDate ? ` (label date: ${validLabelDate})` : ""}`
+        : "Scan complete — please fill in any missing fields."
+    );
+    setMode("manual");
+
+    if (scannedName) {
+      await runEstimate({
+        itemName: scannedName,
+        itemStorage: storage,
+        hint,
+        labelDate: validLabelDate,
+      });
+    } else if (validLabelDate) {
       setExpiryDate(validLabelDate);
       setDateSource("label");
-    }
-
-    if (nextName) {
-      await runEstimate({
-        itemName: nextName,
-        itemStorage: storage,
-        categoryHint: result.categoryHint,
-        labelExpiryDate: validLabelDate,
-      });
     }
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const trimmedName = name.trim();
-    if (!trimmedName) {
-      setError("Please enter an item name.");
+    if (!name.trim()) {
+      setError("Item name is required.");
       return;
     }
     if (!isISODate(expiryDate)) {
       setError("Please enter a valid expiry date (YYYY-MM-DD).");
       return;
     }
-    if (!Number.isFinite(quantity) || quantity <= 0) {
+
+    const parsedQty = Number(quantity);
+    if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
       setError("Quantity must be greater than 0.");
       return;
     }
@@ -121,18 +146,16 @@ export default function AddItemPage() {
     setError(null);
     try {
       await api.createItem({
-        name: trimmedName,
+        name: name.trim(),
         category,
-        quantity,
-        unit: unit.trim() || "pcs",
+        quantity: parsedQty,
+        unit,
         storage,
         expiryDate,
         dateSource,
         barcode,
-        foodkeeperId,
       });
       router.push("/");
-      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save item");
       setSaving(false);
@@ -140,30 +163,149 @@ export default function AddItemPage() {
   }
 
   return (
-    <section className="space-y-6 pb-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold">Add Grocery Item</h1>
-          <p className="text-xs text-neutral-500">
-            Scan a barcode or expiry label, or enter details manually.
-          </p>
-        </div>
-        <Link
-          href="/"
-          className="text-xs font-medium text-neutral-600 hover:text-neutral-900"
-        >
-          Cancel
-        </Link>
+    <section className="space-y-4">
+      <div>
+        <h1 className="text-xl font-bold">Add Item</h1>
+        <p className="text-xs text-neutral-500">
+          Scan a barcode/label or enter details manually
+        </p>
       </div>
 
-      <Scanner onResult={handleScanResult} />
+      {/* Mode toggle */}
+      <div className="grid grid-cols-2 gap-2 rounded-xl border border-neutral-200 bg-white p-1.5">
+        <button
+          type="button"
+          onClick={() => setMode("manual")}
+          className={`rounded-lg py-2 text-xs font-medium transition-colors ${
+            mode === "manual"
+              ? "bg-emerald-600 text-white"
+              : "text-neutral-600 hover:bg-neutral-100"
+          }`}
+        >
+          Manual Form
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode("scan")}
+          className={`rounded-lg py-2 text-xs font-medium transition-colors ${
+            mode === "scan"
+              ? "bg-emerald-600 text-white"
+              : "text-neutral-600 hover:bg-neutral-100"
+          }`}
+        >
+          Scan Barcode / Label
+        </button>
+      </div>
 
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4"
-      >
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Item Details</h2>
+      {mode === "scan" ? (
+        <div className="rounded-xl border border-neutral-200 bg-white p-3">
+          <Scanner onResult={handleScanResult} />
+        </div>
+      ) : (
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4"
+        >
+          {scanBanner && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+              {scanBanner}
+            </div>
+          )}
+
+          {error && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              {error}
+            </div>
+          )}
+
+          {/* Name */}
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-neutral-700">
+              Item name
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. Chicken breast, Whole milk, Spinach"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
+
+          {/* Quantity & Unit */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-neutral-700">
+                Quantity
+              </label>
+              <input
+                type="number"
+                min="0.1"
+                step="any"
+                required
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-neutral-700">
+                Unit
+              </label>
+              <select
+                value={unit}
+                onChange={(e) => setUnit(e.target.value)}
+                className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              >
+                {UNITS.map((u) => (
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Storage & Category */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-neutral-700">
+                Storage
+              </label>
+              <select
+                value={storage}
+                onChange={(e) => setStorage(e.target.value as StorageType)}
+                className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm capitalize focus:border-emerald-500 focus:outline-none"
+              >
+                {STORAGES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-neutral-700">
+                Category
+              </label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as Category)}
+                className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm capitalize focus:border-emerald-500 focus:outline-none"
+              >
+                {CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Estimate button */}
           <button
             type="button"
             disabled={estimating || !name.trim()}
@@ -171,121 +313,36 @@ export default function AddItemPage() {
               runEstimate({
                 itemName: name,
                 itemStorage: storage,
-                labelExpiryDate:
-                  dateSource === "label" && isISODate(expiryDate)
-                    ? expiryDate
-                    : undefined,
+                hint: categoryHint,
+                labelDate: labelExpiryDate,
               })
             }
-            className="rounded-lg border border-neutral-300 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
+            className="w-full rounded-lg border border-emerald-200 bg-emerald-50 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
           >
-            {estimating ? "Estimating..." : "Re-estimate Expiry"}
+            {estimating ? "Estimating..." : "Auto-estimate category & expiry"}
           </button>
-        </div>
 
-        {estimateNote && (
-          <div className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            {estimateNote}
-          </div>
-        )}
+          {/* Estimate warning banner */}
+          {estimate?.needsUserDate && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <p className="font-medium">Please verify the printed date</p>
+              <p className="mt-0.5">
+                {estimate.note ??
+                  "This category is food-safety sensitive. Check the Use By date on the package."}
+              </p>
+            </div>
+          )}
 
-        {needsUserDate && dateSource !== "label" && (
-          <div className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            Please double-check or scan the printed expiry date for this item.
-          </div>
-        )}
-
-        {error && (
-          <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
-            {error}
-          </div>
-        )}
-
-        <div>
-          <label className="block text-xs font-medium text-neutral-700">
-            Name
-          </label>
-          <input
-            type="text"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Dutch Lady UHT Milk"
-            className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-medium text-neutral-700">
-              Category
-            </label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value as Category)}
-              className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            >
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-neutral-700">
-              Storage
-            </label>
-            <select
-              value={storage}
-              onChange={(e) => setStorage(e.target.value as Storage)}
-              className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            >
-              {STORAGES.map((st) => (
-                <option key={st} value={st}>
-                  {st}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-medium text-neutral-700">
-              Quantity
-            </label>
-            <input
-              type="number"
-              min={0.1}
-              step="any"
-              required
-              value={quantity}
-              onChange={(e) => setQuantity(Number(e.target.value))}
-              className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-neutral-700">
-              Unit
-            </label>
-            <input
-              type="text"
-              value={unit}
-              onChange={(e) => setUnit(e.target.value)}
-              placeholder="pack, L, g, pcs"
-              className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-medium text-neutral-700">
-              Expiry Date
-            </label>
+          {/* Expiry date */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-medium text-neutral-700">
+                Expiry date
+              </label>
+              <span className="text-[11px] text-neutral-500 capitalize">
+                Source: {dateSource}
+              </span>
+            </div>
             <input
               type="date"
               required
@@ -294,38 +351,24 @@ export default function AddItemPage() {
                 setExpiryDate(e.target.value);
                 setDateSource("manual");
               }}
-              className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-neutral-700">
-              Date Source
-            </label>
-            <select
-              value={dateSource}
-              onChange={(e) => setDateSource(e.target.value as DateSource)}
-              className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            >
-              <option value="label">label</option>
-              <option value="estimated">estimated</option>
-              <option value="manual">manual</option>
-            </select>
-          </div>
-        </div>
+          {barcode && (
+            <p className="text-xs text-neutral-500">Barcode: {barcode}</p>
+          )}
 
-        {barcode && (
-          <p className="text-xs text-neutral-500">Barcode: {barcode}</p>
-        )}
-
-        <button
-          type="submit"
-          disabled={saving}
-          className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
-        >
-          {saving ? "Saving..." : "Save to Inventory"}
-        </button>
-      </form>
+          {/* Submit */}
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full rounded-lg bg-emerald-600 py-2.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {saving ? "Saving..." : "Save to Pantry"}
+          </button>
+        </form>
+      )}
     </section>
   );
 }
