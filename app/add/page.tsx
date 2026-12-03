@@ -192,7 +192,7 @@ useEffect(() => {
       </div>
 
       {mode === "scan" ? (
-        <div className="rounded-xl border border-neutral-200 bg-white p-3">
+        <div className="rounded-xl border border-neutral-200 bg-white p-4 text-neutral-900 dark:border-neutral-800">
           <Scanner onResult={handleScanResult} />
         </div>
       ) : (
