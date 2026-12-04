@@ -7,3 +7,19 @@
     @apply bg-neutral-50 text-neutral-900 antialiased transition-colors dark:bg-neutral-950 dark:text-neutral-100;
   }
 }
+.dark .scanner-surface .border-b,
+.dark .scanner-surface .border {
+  border-color: rgb(38 38 38); /* neutral-800 */
+}
+
+.dark .scanner-surface input,
+.dark .scanner-surface select,
+.dark .scanner-surface textarea {
+  background-color: rgb(23 23 23); /* neutral-900 */
+  color: rgb(245 245 245); /* neutral-100 */
+  border-color: rgb(64 64 64); /* neutral-700 */
+}
+
+.dark .scanner-surface .bg-amber-50\/50 {
+  background-color: rgb(69 26 3 / 0.35); /* amber-950/35 */
+}

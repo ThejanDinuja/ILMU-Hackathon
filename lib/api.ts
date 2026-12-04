@@ -105,7 +105,7 @@ export const api = {
       ? mockApi.subscribeNotifications(subscription)
       : request("/api/notifications/subscribe", {
           method: "POST",
-          body: JSON.stringify(subscription),
+          body: JSON.stringify({ subscription }),
         });
   },
 
