@@ -198,7 +198,7 @@ export default function AddItemPage() {
       </div>
 
       {mode === "scan" ? (
-        <div className="rounded-xl border border-neutral-200 bg-white p-3">
+        <div className="scanner-surface rounded-xl border border-neutral-200 bg-white p-3 text-neutral-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100">
           <Scanner onResult={handleScanResult} />
         </div>
       ) : (
