@@ -33,10 +33,10 @@ export default function ImpactPage() {
     total > 0 && stats ? Math.round((stats.itemsEaten / total) * 100) : 0;
 
   return (
-    <section className="space-y-4">
+    <section className="mx-auto max-w-2xl space-y-4">
       <div>
-        <h1 className="text-xl font-bold">Your Impact</h1>
-        <p className="text-xs text-neutral-500">
+        <h1 className="text-xl font-bold md:text-2xl">Your Impact</h1>
+        <p className="text-xs text-neutral-500 dark:text-neutral-400">
           Track food rescued and your zero-waste streak
         </p>
       </div>
@@ -47,7 +47,7 @@ export default function ImpactPage() {
       {!loading && !error && stats && (
         <>
           {/* Streak hero card */}
-          <div className="rounded-xl bg-emerald-600 p-5 text-white">
+          <div className="rounded-xl bg-emerald-600 p-5 text-white dark:bg-emerald-700">
             <p className="text-xs font-medium uppercase tracking-wide text-emerald-100">
               Zero-Waste Streak
             </p>
@@ -64,37 +64,41 @@ export default function ImpactPage() {
 
           {/* Eaten vs Wasted */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl border border-neutral-200 bg-white p-4">
-              <p className="text-xs text-neutral-500">Items Eaten</p>
-              <p className="mt-1 text-3xl font-bold text-emerald-700">
+            <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                Items Eaten
+              </p>
+              <p className="mt-1 text-3xl font-bold text-emerald-700 dark:text-emerald-400">
                 {stats.itemsEaten}
               </p>
             </div>
-            <div className="rounded-xl border border-neutral-200 bg-white p-4">
-              <p className="text-xs text-neutral-500">Items Wasted</p>
-              <p className="mt-1 text-3xl font-bold text-red-600">
+            <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                Items Wasted
+              </p>
+              <p className="mt-1 text-3xl font-bold text-red-600 dark:text-red-400">
                 {stats.itemsWasted}
               </p>
             </div>
           </div>
 
           {/* Rescue rate bar */}
-          <div className="space-y-2 rounded-xl border border-neutral-200 bg-white p-4">
+          <div className="space-y-2 rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-neutral-700">
+              <span className="font-medium text-neutral-700 dark:text-neutral-300">
                 Food rescue rate
               </span>
-              <span className="font-semibold text-emerald-700">
+              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                 {total > 0 ? `${rescueRate}%` : "No outcomes yet"}
               </span>
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-neutral-100">
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800">
               <div
-                className="h-full rounded-full bg-emerald-600 transition-all"
+                className="h-full rounded-full bg-emerald-600 transition-all dark:bg-emerald-500"
                 style={{ width: `${rescueRate}%` }}
               />
             </div>
-            <p className="text-[11px] text-neutral-500">
+            <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
               Mark items as Eaten or Wasted from your pantry to update these
               numbers.
             </p>
@@ -109,7 +113,7 @@ export default function ImpactPage() {
             </Link>
             <Link
               href="/recipes"
-              className="flex-1 rounded-lg border border-neutral-300 bg-white py-2.5 text-center text-xs font-medium text-neutral-700 hover:bg-neutral-50"
+              className="flex-1 rounded-lg border border-neutral-300 bg-white py-2.5 text-center text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
             >
               Rescue Recipes
             </Link>

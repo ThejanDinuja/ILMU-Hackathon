@@ -80,8 +80,8 @@ export default function RecipesPage() {
     <section className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold">Rescue Recipes</h1>
-          <p className="text-xs text-neutral-500">
+          <h1 className="text-xl font-bold md:text-2xl">Rescue Recipes</h1>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
             Prioritizes items expiring soonest
           </p>
         </div>
@@ -96,7 +96,7 @@ export default function RecipesPage() {
       </div>
 
       {/* Preferences & Regenerate */}
-      <div className="space-y-2.5 rounded-xl border border-neutral-200 bg-white p-3">
+      <div className="flex flex-col gap-2.5 rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-1.5">
           {PREF_OPTIONS.map((pref) => {
             const active = selectedPrefs.includes(pref);
@@ -108,7 +108,7 @@ export default function RecipesPage() {
                 className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                   active
                     ? "bg-emerald-600 text-white"
-                    : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
+                    : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
                 }`}
               >
                 {pref}
@@ -120,7 +120,7 @@ export default function RecipesPage() {
           type="button"
           disabled={loading}
           onClick={() => load(selectedPrefs)}
-          className="w-full rounded-lg border border-emerald-200 bg-emerald-50 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+          className="shrink-0 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-950"
         >
           {loading ? "Generating..." : "Refresh recipes"}
         </button>
@@ -152,7 +152,7 @@ export default function RecipesPage() {
       )}
 
       {!loading && !error && recipes.length > 0 && (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
           {recipes.map((recipe) => {
             const isPlanned = planned.some((r) => r.id === recipe.id);
             const isExpanded = expandedId === recipe.id;
@@ -166,14 +166,14 @@ export default function RecipesPage() {
             return (
               <article
                 key={recipe.id}
-                className="space-y-3 rounded-xl border border-neutral-200 bg-white p-4"
+                className="space-y-3 rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h2 className="text-base font-semibold text-neutral-900">
+                    <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
                       {recipe.title}
                     </h2>
-                    <p className="text-xs text-neutral-500">
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
                       {recipe.timeMinutes} min · {recipe.servings} servings ·{" "}
                       {Math.round(recipe.wasteScore * 100)}% waste rescue
                     </p>
@@ -184,7 +184,7 @@ export default function RecipesPage() {
                     className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                       isPlanned
                         ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                        : "border border-emerald-600 text-emerald-700 hover:bg-emerald-50"
+                        : "border border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500 dark:text-emerald-400 dark:hover:bg-emerald-950/60"
                     }`}
                   >
                     {isPlanned ? "Planned ✓" : "+ Plan"}
@@ -196,7 +196,7 @@ export default function RecipesPage() {
                     {expiringNames.map((name) => (
                       <span
                         key={name}
-                        className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800"
+                        className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
                       >
                         Uses {name}
                       </span>
@@ -204,8 +204,8 @@ export default function RecipesPage() {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between border-t border-neutral-100 pt-2.5 text-xs">
-                  <span className="text-neutral-600">
+                <div className="flex items-center justify-between border-t border-neutral-100 pt-2.5 text-xs dark:border-neutral-800">
+                  <span className="text-neutral-600 dark:text-neutral-400">
                     {missingCount === 0
                       ? "You have all ingredients"
                       : `${missingCount} missing ingredient${missingCount > 1 ? "s" : ""}`}
@@ -215,16 +215,16 @@ export default function RecipesPage() {
                     onClick={() =>
                       setExpandedId(isExpanded ? null : recipe.id)
                     }
-                    className="font-medium text-emerald-700 hover:underline"
+                    className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
                   >
                     {isExpanded ? "Hide details" : "View ingredients & steps"}
                   </button>
                 </div>
 
                 {isExpanded && (
-                  <div className="space-y-3 border-t border-neutral-100 pt-3 text-xs">
+                  <div className="space-y-3 border-t border-neutral-100 pt-3 text-xs dark:border-neutral-800">
                     <div>
-                      <h3 className="mb-1.5 font-semibold text-neutral-800">
+                      <h3 className="mb-1.5 font-semibold text-neutral-800 dark:text-neutral-200">
                         Ingredients
                       </h3>
                       <ul className="space-y-1">
@@ -236,8 +236,8 @@ export default function RecipesPage() {
                             <span
                               className={
                                 ing.missing
-                                  ? "text-amber-800"
-                                  : "text-neutral-700"
+                                  ? "text-amber-800 dark:text-amber-300"
+                                  : "text-neutral-700 dark:text-neutral-300"
                               }
                             >
                               {ing.name} ({ing.amount})
@@ -245,8 +245,8 @@ export default function RecipesPage() {
                             <span
                               className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
                                 ing.missing
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-emerald-100 text-emerald-800"
+                                  ? "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
+                                  : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
                               }`}
                             >
                               {ing.missing ? "Missing" : "In pantry"}
@@ -257,10 +257,10 @@ export default function RecipesPage() {
                     </div>
 
                     <div>
-                      <h3 className="mb-1.5 font-semibold text-neutral-800">
+                      <h3 className="mb-1.5 font-semibold text-neutral-800 dark:text-neutral-200">
                         Steps
                       </h3>
-                      <ol className="list-decimal space-y-1 pl-4 text-neutral-700">
+                      <ol className="list-decimal space-y-1 pl-4 text-neutral-700 dark:text-neutral-300">
                         {recipe.steps.map((step, idx) => (
                           <li key={idx}>{step}</li>
                         ))}

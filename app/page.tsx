@@ -5,6 +5,7 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import type { Item } from "@/shared/types";
 import { ItemCard } from "@/components/ItemCard";
+import { PushSubscribeButton } from "@/components/PushSubscribeButton";
 import {
   EmptyState,
   ErrorState,
@@ -55,13 +56,17 @@ export default function InventoryPage() {
     <section className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold">Kitchen Inventory</h1>
-          <p className="text-xs text-neutral-500">Sorted by soonest expiry</p>
+          <h1 className="text-xl font-bold md:text-2xl">Kitchen Inventory</h1>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            Sorted by soonest expiry
+          </p>
         </div>
-        <span className="rounded-full bg-neutral-200 px-2.5 py-0.5 text-xs font-medium text-neutral-700">
+        <span className="rounded-full bg-neutral-200 px-2.5 py-0.5 text-xs font-medium text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
           {items.length} active
         </span>
       </div>
+
+      <PushSubscribeButton />
 
       {loading && <LoadingState label="Loading your kitchen..." />}
       {!loading && error && <ErrorState message={error} onRetry={load} />}
@@ -81,7 +86,7 @@ export default function InventoryPage() {
       )}
 
       {!loading && !error && items.length > 0 && (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item) => (
             <ItemCard
               key={item.id}
