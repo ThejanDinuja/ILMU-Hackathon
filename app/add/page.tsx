@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -11,7 +11,7 @@ import type {
   EstimateResponse,
   Item,
 } from "@/shared/types";
-import { todayKL } from "@/shared/dates";
+import { isISODate, todayKL } from "@/shared/dates";
 
 type StorageType = Item["storage"];
 
@@ -44,8 +44,13 @@ export default function AddItemPage() {
   const [storage, setStorage] = useState<StorageType>("fridge");
   const [category, setCategory] = useState<Category>("produce");
   const [expiryDate, setExpiryDate] = useState("");
-  const [dateSource, setDateSource] = useState<DateSource>("manual");
 
+  useEffect(() => {
+    setExpiryDate((prev) => prev || todayKL());
+  }, []);
+
+  const [dateSource, setDateSource] = useState<DateSource>("manual");
+  const [barcode, setBarcode] = useState<string | undefined>();
   const [categoryHint, setCategoryHint] = useState<string | undefined>();
   const [labelExpiryDate, setLabelExpiryDate] = useState<string | undefined>();
   const [estimate, setEstimate] = useState<EstimateResponse | null>(null);
@@ -54,10 +59,6 @@ export default function AddItemPage() {
   const [estimating, setEstimating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setExpiryDate(todayKL());
-  }, []);
 
   async function runEstimate(params: {
     itemName: string;
@@ -95,14 +96,18 @@ export default function AddItemPage() {
   async function handleScanResult(result: ScanResult) {
     const scannedName = result.name?.trim() || result.brand?.trim() || "";
     const hint = result.categoryHint ?? undefined;
-    const labelDate = result.labelExpiryDate ?? undefined;
+    const validLabelDate =
+      result.labelExpiryDate && isISODate(result.labelExpiryDate)
+        ? result.labelExpiryDate
+        : undefined;
 
     if (scannedName) setName(scannedName);
+    if (result.barcode) setBarcode(result.barcode);
     setCategoryHint(hint);
-    setLabelExpiryDate(labelDate);
+    setLabelExpiryDate(validLabelDate);
     setScanBanner(
       scannedName
-        ? `Scanned: ${scannedName}${labelDate ? ` (label date: ${labelDate})` : ""}`
+        ? `Scanned: ${scannedName}${validLabelDate ? ` (label date: ${validLabelDate})` : ""}`
         : "Scan complete — please fill in any missing fields."
     );
     setMode("manual");
@@ -112,10 +117,10 @@ export default function AddItemPage() {
         itemName: scannedName,
         itemStorage: storage,
         hint,
-        labelDate,
+        labelDate: validLabelDate,
       });
-    } else if (labelDate) {
-      setExpiryDate(labelDate);
+    } else if (validLabelDate) {
+      setExpiryDate(validLabelDate);
       setDateSource("label");
     }
   }
@@ -126,8 +131,8 @@ export default function AddItemPage() {
       setError("Item name is required.");
       return;
     }
-    if (!expiryDate) {
-      setError("Expiry date is required.");
+    if (!isISODate(expiryDate)) {
+      setError("Please enter a valid expiry date (YYYY-MM-DD).");
       return;
     }
 
@@ -148,6 +153,7 @@ export default function AddItemPage() {
         storage,
         expiryDate,
         dateSource,
+        barcode,
       });
       router.push("/");
     } catch (err) {
@@ -156,27 +162,24 @@ export default function AddItemPage() {
     }
   }
 
-  const fieldClass =
-    "w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-emerald-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100";
-
   return (
-    <section className="mx-auto max-w-xl space-y-4">
+    <section className="space-y-4">
       <div>
-        <h1 className="text-xl font-bold md:text-2xl">Add Item</h1>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
+        <h1 className="text-xl font-bold">Add Item</h1>
+        <p className="text-xs text-neutral-500">
           Scan a barcode/label or enter details manually
         </p>
       </div>
 
       {/* Mode toggle */}
-      <div className="grid grid-cols-2 gap-2 rounded-xl border border-neutral-200 bg-white p-1.5 dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="grid grid-cols-2 gap-2 rounded-xl border border-neutral-200 bg-white p-1.5">
         <button
           type="button"
           onClick={() => setMode("manual")}
           className={`rounded-lg py-2 text-xs font-medium transition-colors ${
             mode === "manual"
               ? "bg-emerald-600 text-white"
-              : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+              : "text-neutral-600 hover:bg-neutral-100"
           }`}
         >
           Manual Form
@@ -187,7 +190,7 @@ export default function AddItemPage() {
           className={`rounded-lg py-2 text-xs font-medium transition-colors ${
             mode === "scan"
               ? "bg-emerald-600 text-white"
-              : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+              : "text-neutral-600 hover:bg-neutral-100"
           }`}
         >
           Scan Barcode / Label
@@ -195,29 +198,29 @@ export default function AddItemPage() {
       </div>
 
       {mode === "scan" ? (
-        <div className="rounded-xl border border-neutral-200 bg-white p-3 text-neutral-900 dark:border-neutral-800">
+        <div className="rounded-xl border border-neutral-200 bg-white p-3">
           <Scanner onResult={handleScanResult} />
         </div>
       ) : (
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
+          className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4"
         >
           {scanBanner && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
               {scanBanner}
             </div>
           )}
 
           {error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
               {error}
             </div>
           )}
 
           {/* Name */}
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
+            <label className="block text-xs font-medium text-neutral-700">
               Item name
             </label>
             <input
@@ -226,14 +229,14 @@ export default function AddItemPage() {
               placeholder="e.g. Chicken breast, Whole milk, Spinach"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className={fieldClass}
+              className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
             />
           </div>
 
           {/* Quantity & Unit */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
+              <label className="block text-xs font-medium text-neutral-700">
                 Quantity
               </label>
               <input
@@ -243,18 +246,18 @@ export default function AddItemPage() {
                 required
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                className={fieldClass}
+                className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
+              <label className="block text-xs font-medium text-neutral-700">
                 Unit
               </label>
               <select
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
-                className={fieldClass}
+                className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
               >
                 {UNITS.map((u) => (
                   <option key={u} value={u}>
@@ -268,13 +271,13 @@ export default function AddItemPage() {
           {/* Storage & Category */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
+              <label className="block text-xs font-medium text-neutral-700">
                 Storage
               </label>
               <select
                 value={storage}
                 onChange={(e) => setStorage(e.target.value as StorageType)}
-                className={`${fieldClass} capitalize`}
+                className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm capitalize focus:border-emerald-500 focus:outline-none"
               >
                 {STORAGES.map((s) => (
                   <option key={s} value={s}>
@@ -285,13 +288,13 @@ export default function AddItemPage() {
             </div>
 
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
+              <label className="block text-xs font-medium text-neutral-700">
                 Category
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as Category)}
-                className={`${fieldClass} capitalize`}
+                className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm capitalize focus:border-emerald-500 focus:outline-none"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -314,14 +317,14 @@ export default function AddItemPage() {
                 labelDate: labelExpiryDate,
               })
             }
-            className="w-full rounded-lg border border-emerald-200 bg-emerald-50 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-950"
+            className="w-full rounded-lg border border-emerald-200 bg-emerald-50 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
           >
             {estimating ? "Estimating..." : "Auto-estimate category & expiry"}
           </button>
 
           {/* Estimate warning banner */}
           {estimate?.needsUserDate && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
               <p className="font-medium">Please verify the printed date</p>
               <p className="mt-0.5">
                 {estimate.note ??
@@ -333,10 +336,10 @@ export default function AddItemPage() {
           {/* Expiry date */}
           <div className="space-y-1">
             <div className="flex items-center justify-between">
-              <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
+              <label className="block text-xs font-medium text-neutral-700">
                 Expiry date
               </label>
-              <span className="text-[11px] capitalize text-neutral-500 dark:text-neutral-400">
+              <span className="text-[11px] text-neutral-500 capitalize">
                 Source: {dateSource}
               </span>
             </div>
@@ -348,9 +351,13 @@ export default function AddItemPage() {
                 setExpiryDate(e.target.value);
                 setDateSource("manual");
               }}
-              className={fieldClass}
+              className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
             />
           </div>
+
+          {barcode && (
+            <p className="text-xs text-neutral-500">Barcode: {barcode}</p>
+          )}
 
           {/* Submit */}
           <button
