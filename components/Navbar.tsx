@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Leaf, Plus } from "lucide-react";
+import { useUser } from "@auth0/nextjs-auth0/client";
+import { Leaf, LogIn, LogOut, Plus } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 import { NotificationButton } from "./NotificationButton";
 
@@ -16,6 +17,15 @@ const NAV_LINKS = [
 
 export function Navbar() {
   const pathname = usePathname();
+  const { user, isLoading } = useUser();
+
+  const displayName = user?.name || user?.email || "Account";
+  const initials = displayName
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <header className="sticky top-0 z-30 border-b border-neutral-200 bg-white/90 backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/90">
@@ -68,6 +78,50 @@ export function Navbar() {
 
           <NotificationButton />
           <ThemeToggle />
+
+          {isLoading ? (
+            <div className="h-8 w-16 animate-pulse rounded-lg bg-neutral-200 dark:bg-neutral-800" />
+          ) : user ? (
+            <div className="flex items-center gap-2">
+              <div
+                title={user.email ?? displayName}
+                className="flex items-center gap-2 rounded-lg border border-neutral-200 px-2.5 py-1.5 text-xs font-medium text-neutral-700 dark:border-neutral-700 dark:text-neutral-200"
+              >
+                {user.picture ? (
+                  <img
+                    src={user.picture}
+                    alt={displayName}
+                    className="h-5 w-5 rounded-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white">
+                    {initials || "U"}
+                  </span>
+                )}
+                <span className="hidden max-w-[120px] truncate sm:inline">
+                  {user.name || user.email}
+                </span>
+              </div>
+
+              <a
+                href="/auth/logout"
+                title="Log out"
+                className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Log out</span>
+              </a>
+            </div>
+          ) : (
+            <a
+              href="/auth/login"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-emerald-700"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              Sign in
+            </a>
+          )}
         </div>
       </div>
     </header>
