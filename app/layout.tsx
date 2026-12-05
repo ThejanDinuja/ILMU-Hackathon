@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Auth0Provider } from "@auth0/nextjs-auth0/client";
 import { Navbar } from "@/components/Navbar";
 import { BottomNav } from "@/components/BottomNav";
 import "./globals.css";
@@ -35,11 +36,13 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="flex min-h-screen flex-col">
-        <Navbar />
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-6 md:pb-10">
-          {children}
-        </main>
-        <BottomNav />
+        <Auth0Provider>
+          <Navbar />
+          <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-6 md:pb-10">
+            {children}
+          </main>
+          <BottomNav />
+        </Auth0Provider>
       </body>
     </html>
   );
