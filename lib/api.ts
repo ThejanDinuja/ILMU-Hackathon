@@ -21,7 +21,7 @@ export type UpdateItemInput = Partial<
   Omit<Item, "id" | "createdAt" | "status" | "tier">
 >;
 
-const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "false";
+const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === "true";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {

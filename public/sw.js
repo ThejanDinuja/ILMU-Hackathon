@@ -8,7 +8,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("push", (event) => {
   let payload = {
-    title: "FreshKeep",
+    title: "PantryPal",
     body: "You have items expiring soon!",
     url: "/expiring",
   };

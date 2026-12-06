@@ -62,7 +62,7 @@ export function NotificationButton() {
         await api.subscribeNotifications(sub.toJSON());
       } else {
         await api.subscribeNotifications({ endpoint: "mock://local-device" });
-        await reg.showNotification("FreshKeep alerts enabled", {
+        await reg.showNotification("PantryPal alerts enabled", {
           body: "We'll remind you before your groceries expire.",
           icon: "/icon.svg",
           data: { url: "/expiring" },
