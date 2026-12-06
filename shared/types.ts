@@ -134,7 +134,7 @@ export interface ShoppingListItem {
 // ---------------------------------------------------------------------------
 
 export interface ItemMatch {
-  foodkeeperId: number;
+  foodkeeperId: number;       // 0 = no FoodKeeper match (v3.1)
   category: Category;
   confidence: number;         // 0..1; AI failure = 0
 }
@@ -189,7 +189,17 @@ export interface StatsResponse { stats: Stats }                      // GET /api
 export interface MatchRequest { name: string; categoryHint?: string } // POST /api/ai/match
 export interface MatchResponse { match: ItemMatch }
 
-export interface RecipesRequest { inventory: Item[]; preferences?: string[] } // POST /api/ai/recipes
+export const RECIPE_MODES = ["expiry_first", "available"] as const;
+export type RecipeMode = (typeof RECIPE_MODES)[number];
+
+/** POST /api/ai/recipes. v3.1 adds optional servings, mode (default "expiry_first") and craving. */
+export interface RecipesRequest {
+  inventory: Item[];
+  preferences?: string[];
+  servings?: number;
+  mode?: RecipeMode;
+  craving?: string;
+}
 export interface RecipesResponse { recipes: Recipe[] }
 
 export interface ShoppingListRequest { inventory: Item[]; plannedRecipes: Recipe[] } // POST /api/ai/shopping-list

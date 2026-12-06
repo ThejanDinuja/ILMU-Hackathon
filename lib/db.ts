@@ -8,8 +8,8 @@
 // against; not for the demo.
 
 import type { ExpiringItem, Item } from "@/shared/types";
-import { addDays, isExpired, todayKL } from "@/shared/dates";
-import { getMockItems } from "@/shared/mock";
+import { addDays, isExpired, todayKL, toKLDate } from "@/shared/dates";
+import { getMockHistory, getMockItems } from "@/shared/mock";
 
 interface MemoryDb {
   items: Map<string, Item>;
@@ -21,7 +21,7 @@ const globalForDb = globalThis as typeof globalThis & { __foodWasteMemDb?: Memor
 
 function freshDb(): MemoryDb {
   return {
-    items: new Map(getMockItems().map((item) => [item.id, item])),
+    items: new Map([...getMockItems(), ...getMockHistory()].map((item) => [item.id, item])),
     subscriptions: new Map(),
   };
 }
@@ -36,7 +36,7 @@ const copy = (item: Item): Item => ({ ...item });
 const byExpiryThenName = (a: Item, b: Item) =>
   a.expiryDate.localeCompare(b.expiryDate) || a.name.localeCompare(b.name);
 
-/** Put the store back to the 8 mock items and no subscriptions (seed/reset). */
+/** Put the store back to the 8 mock items plus past history, and no subscriptions (seed/reset). */
 export async function resetDb(): Promise<void> {
   globalForDb.__foodWasteMemDb = freshDb();
 }
@@ -86,7 +86,7 @@ export async function deleteItem(id: string): Promise<boolean> {
 
 // ---------------------------------------------------------------------------
 // Thejan's interface (Section 6). Signatures are FIXED: agreed with Thejan,
-// used by lib/reminders.ts and /api/notifications/subscribe.
+// used by lib/reminders.ts, /api/notifications/subscribe and waste learning.
 // ---------------------------------------------------------------------------
 
 /**
@@ -113,6 +113,20 @@ export async function saveSubscription(sub: PushSubscriptionJSON): Promise<void>
 
 export async function listSubscriptions(): Promise<PushSubscriptionJSON[]> {
   return [...store().subscriptions.values()].map((sub) => ({ ...sub }));
+}
+
+/**
+ * v3.1, for waste learning: eaten and wasted items whose outcomeAt falls in the
+ * last `days` days, counting today (KL time). days = 7 means today and the 6 days before.
+ * Hard-deleted items are gone from the store, so they are never counted. Newest first.
+ */
+export async function listResolvedItems(days: number): Promise<Item[]> {
+  const firstDay = addDays(todayKL(), -(days - 1));
+  return [...store().items.values()]
+    .filter((item) => item.status !== "active" && item.outcomeAt)
+    .filter((item) => toKLDate(item.outcomeAt!) >= firstDay)
+    .sort((a, b) => b.outcomeAt!.localeCompare(a.outcomeAt!))
+    .map(copy);
 }
 
 /** Removes a dead subscription (web-push returned 404/410). No error if it's already gone. */
