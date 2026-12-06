@@ -5,13 +5,13 @@ import { BottomNav } from "@/components/BottomNav";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "FreshKeep — Smart Food Waste Tracker",
+  title: "PantryPal — Smart Food Waste Tracker",
   description:
     "Track kitchen expiry dates, rescue soon-to-expire ingredients with AI recipes, and cut food waste.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#059669",
+  themeColor: "#059669",  
 };
 
 const THEME_INIT_SCRIPT = `
