@@ -14,3 +14,12 @@ export function jsonError(message: string, status: 400 | 404 | 500): Response {
 export const badRequest = (message: string) => jsonError(message, 400);
 export const notFound = (message = "Item not found") => jsonError(message, 404);
 export const serverError = (message = "Something went wrong") => jsonError(message, 500);
+
+/** Reads a JSON body. Returns undefined if the body is missing or isn't valid JSON. */
+export async function readJson(request: Request): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch {
+    return undefined;
+  }
+}

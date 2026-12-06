@@ -89,6 +89,55 @@ export function getMockItems(): Item[] {
   ];
 }
 
+// Past outcomes for the waste-learning algorithm (v3.1): [name, category, storage, quantity, unit, daysAgo, status].
+// Produce: 8 resolved here + the eaten bananas = 9, 4 wasted (~44%, so the shopping list buys less).
+// Dairy: 6 resolved, 1 wasted (~17%).
+// Bread: 5 resolved, 0 wasted. Poultry: 3 resolved (below the 5-item minimum, so no change).
+// No waste in the last 2 days, so the streak is still decided by the fried rice above.
+const HISTORY: [string, Item["category"], Item["storage"], number, string, number, "eaten" | "wasted"][] = [
+  ["Lettuce", "produce", "fridge", 1, "pcs", 3, "wasted"],
+  ["Tomatoes", "produce", "fridge", 4, "pcs", 4, "wasted"],
+  ["Spinach", "produce", "fridge", 1, "pack", 6, "wasted"],
+  ["Carrots", "produce", "fridge", 6, "pcs", 8, "eaten"],
+  ["Bananas", "produce", "counter", 6, "pcs", 11, "eaten"],
+  ["Coriander", "produce", "fridge", 1, "pack", 13, "wasted"],
+  ["Apples", "produce", "fridge", 5, "pcs", 16, "eaten"],
+  ["Cucumber", "produce", "fridge", 2, "pcs", 20, "eaten"],
+  ["Whole milk", "dairy", "fridge", 1, "L", 5, "eaten"],
+  ["Yogurt", "dairy", "fridge", 4, "pcs", 9, "eaten"],
+  ["Cheddar cheese", "dairy", "fridge", 200, "g", 12, "eaten"],
+  ["Whole milk", "dairy", "fridge", 1, "L", 15, "wasted"],
+  ["Butter", "dairy", "fridge", 250, "g", 19, "eaten"],
+  ["Yogurt", "dairy", "fridge", 4, "pcs", 23, "eaten"],
+  ["White bread", "bread", "pantry", 1, "pack", 4, "eaten"],
+  ["Wholemeal bread", "bread", "pantry", 1, "pack", 10, "eaten"],
+  ["Roti canai", "bread", "freezer", 5, "pcs", 14, "eaten"],
+  ["White bread", "bread", "pantry", 1, "pack", 18, "eaten"],
+  ["Buns", "bread", "pantry", 6, "pcs", 22, "eaten"],
+  ["Chicken thighs", "poultry", "fridge", 500, "g", 7, "eaten"],
+  ["Chicken breast", "poultry", "fridge", 500, "g", 14, "eaten"],
+  ["Chicken wings", "poultry", "fridge", 1, "kg", 21, "eaten"],
+];
+
+/**
+ * About 3 weeks of eaten/wasted items for waste learning and the seed.
+ * Kept separate from getMockItems(), so the frontend mocks and getMockStats() don't change.
+ */
+export function getMockHistory(): Item[] {
+  return HISTORY.map(([name, category, storage, quantity, unit, daysAgo, status], i) => {
+    const outcomeDay = daysFromToday(-daysAgo);
+    return mockItem({
+      id: `00000000-0000-4000-8000-${String(100 + i).padStart(12, "0")}`,
+      name, category, quantity, unit, storage,
+      purchaseDate: daysFromToday(-daysAgo - 5),
+      expiryDate: status === "wasted" ? daysFromToday(-daysAgo - 1) : outcomeDay,
+      dateSource: tierForCategory(category) === "strict" ? "label" : "estimated",
+      status,
+      outcomeAt: klDateTime(outcomeDay, "20:00"),
+    });
+  });
+}
+
 /** Active items only, as GET /api/items returns them. */
 export function getMockActiveItems(): Item[] {
   return getMockItems().filter((i) => i.status === "active");
