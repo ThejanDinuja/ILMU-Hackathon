@@ -45,7 +45,7 @@ export function buildFoodKeeperShortlist(
   entries: readonly FoodKeeperEntry[],
   itemName: string,
   categoryHint?: string,
-  limit = 25
+  limit = 20
 ): ShortlistCandidate[] {
   if (!entries || entries.length === 0 || limit <= 0) {
     return [];
@@ -109,8 +109,17 @@ export async function matchItem(
   categoryHint?: string,
   override?: TestingLLMOverride
 ): Promise<MatchResult> {
-  const entries = getFoodKeeperEntries();
-  const shortlist = buildFoodKeeperShortlist(entries, name, categoryHint, 25);
+  let entries: FoodKeeperEntry[] = [];
+  try {
+    entries = getFoodKeeperEntries();
+  } catch (err) {
+    console.warn(
+      "[matchItem] getFoodKeeperEntries failed, continuing with empty shortlist:",
+      err instanceof Error ? err.message : String(err)
+    );
+  }
+
+  const shortlist = buildFoodKeeperShortlist(entries, name, categoryHint, 20);
   const hasCandidates = shortlist.length > 0;
 
   const systemPrompt = hasCandidates
@@ -146,13 +155,27 @@ export async function matchItem(
       userPrompt,
       jsonMode: true,
       temperature: 0.1,
+      maxTokens: 256,
       ...override,
     });
 
-    const parsedJson = extractJsonObject(res.text);
-    const validated = matchResponseSchema.safeParse(parsedJson);
+    let parsedJson: unknown;
+    try {
+      parsedJson = extractJsonObject(res.text);
+    } catch (parseErr) {
+      console.warn(
+        `[matchItem] JSON parse failed from ${res.provider}:${res.model} for "${name}":`,
+        parseErr instanceof Error ? parseErr.message : String(parseErr)
+      );
+      return FALLBACK_MATCH;
+    }
 
+    const validated = matchResponseSchema.safeParse(parsedJson);
     if (!validated.success) {
+      console.warn(
+        `[matchItem] Zod validation failed from ${res.provider}:${res.model} for "${name}":`,
+        validated.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(", ")
+      );
       return FALLBACK_MATCH;
     }
 
@@ -167,7 +190,11 @@ export async function matchItem(
       category: validated.data.category,
       confidence,
     };
-  } catch {
+  } catch (err) {
+    console.warn(
+      `[matchItem] LLM call failed for "${name}", falling back to default:`,
+      err instanceof Error ? err.message : String(err)
+    );
     return FALLBACK_MATCH;
   }
 }

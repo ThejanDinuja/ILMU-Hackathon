@@ -7,6 +7,7 @@ export interface CallLLMOptions {
   userPrompt: string;
   jsonMode?: boolean;
   temperature?: number;
+  maxTokens?: number;
   timeoutMs?: number;
   // Testing overrides (optional; omit or lock down before final demo/prod)
   provider?: LLMProvider;
@@ -20,7 +21,8 @@ export interface CallLLMResult {
   model: string;
 }
 
-const DEFAULT_TIMEOUT_MS = 9_000;
+const DEFAULT_TIMEOUT_MS = 25_000;
+const DEFAULT_MAX_TOKENS = 2048;
 const DEFAULT_ILMU_BASE_URL = "https://api.ilmu.ai/anthropic";
 const DEFAULT_ILMU_MODEL = process.env.ILMU_MODEL || "ilmu-glm-5.3";
 
@@ -60,17 +62,23 @@ function getGeminiWaterfall(explicitModel?: string): string[] {
         ? [process.env.GEMINI_MODEL.trim(), ...DEFAULT_GEMINI_WATERFALL]
         : [...DEFAULT_GEMINI_WATERFALL];
 
-  const ordered = explicitModel
-    ? [explicitModel, ...baseList]
-    : baseList;
-
+  const ordered = explicitModel ? [explicitModel, ...baseList] : baseList;
   return Array.from(new Set(ordered));
 }
 
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  label: string
+): Promise<T> {
+  const startedAt = Date.now();
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(new Error(`${label} timed out after ${timeoutMs}ms`));
+      reject(
+        new Error(
+          `${label} timed out after ${Date.now() - startedAt}ms (limit ${timeoutMs}ms)`
+        )
+      );
     }, timeoutMs);
 
     promise.then(
@@ -104,7 +112,9 @@ async function callILMU(
     process.env.ILMU_BASE_URL || DEFAULT_ILMU_BASE_URL
   ).replace(/\/+$/, "");
   const isAnthropicEndpoint = baseUrl.endsWith("/anthropic");
+  const maxTokens = options.maxTokens ?? DEFAULT_MAX_TOKENS;
 
+  const startedAt = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -128,13 +138,14 @@ async function callILMU(
   const body = isAnthropicEndpoint
     ? JSON.stringify({
         model,
-        max_tokens: 2048,
+        max_tokens: maxTokens,
         temperature: options.temperature ?? 0.2,
         system: options.systemPrompt,
         messages: [{ role: "user", content: options.userPrompt }],
       })
     : JSON.stringify({
         model,
+        max_tokens: maxTokens,
         temperature: options.temperature ?? 0.2,
         ...(options.jsonMode ? { response_format: { type: "json_object" } } : {}),
         messages: [
@@ -153,28 +164,45 @@ async function callILMU(
         signal: controller.signal,
       });
     } catch (fetchErr) {
-      const msg = fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
-      throw new Error(`ILMU (${model}) fetch to ${url} failed: ${msg}${formatCause(fetchErr)}`);
+      const elapsed = Date.now() - startedAt;
+      const isTimeout =
+        controller.signal.aborted ||
+        (fetchErr instanceof Error && fetchErr.name === "AbortError");
+      const reason = isTimeout
+        ? `timed out after ${elapsed}ms (limit ${timeoutMs}ms)`
+        : `${fetchErr instanceof Error ? fetchErr.message : String(fetchErr)} after ${elapsed}ms${formatCause(fetchErr)}`;
+      throw new Error(`ILMU (${model}) fetch to ${url} failed: ${reason}`);
     }
+
+    const elapsed = Date.now() - startedAt;
 
     if (!response.ok) {
       const errBody = await response.text().catch(() => "");
       throw new Error(
-        `ILMU (${model}) HTTP ${response.status}: ${errBody.slice(0, 300)}`
+        `ILMU (${model}) HTTP ${response.status} after ${elapsed}ms: ${errBody.slice(0, 300)}`
       );
     }
 
-    const data = (await response.json()) as {
+    let data: {
       content?: Array<{ type?: string; text?: string }>;
       choices?: Array<{ message?: { content?: string | null } }>;
     };
+    try {
+      data = (await response.json()) as typeof data;
+    } catch (parseErr) {
+      throw new Error(
+        `ILMU (${model}) invalid JSON response after ${elapsed}ms: ${
+          parseErr instanceof Error ? parseErr.message : String(parseErr)
+        }`
+      );
+    }
 
     const text = isAnthropicEndpoint
       ? data.content?.find((c) => c.type === "text")?.text
       : data.choices?.[0]?.message?.content;
 
     if (!text || typeof text !== "string") {
-      throw new Error(`ILMU (${model}) returned empty content`);
+      throw new Error(`ILMU (${model}) returned empty content after ${elapsed}ms`);
     }
 
     return { text, model };
@@ -201,6 +229,7 @@ async function callGeminiWaterfall(
 
   for (const model of candidates) {
     attemptedModels.push(`gemini:${model}`);
+    const startedAt = Date.now();
     try {
       const response = await withTimeout(
         ai.models.generateContent({
@@ -209,6 +238,7 @@ async function callGeminiWaterfall(
           config: {
             systemInstruction: options.systemPrompt,
             temperature: options.temperature ?? 0.2,
+            ...(options.maxTokens ? { maxOutputTokens: options.maxTokens } : {}),
             ...(options.jsonMode ? { responseMimeType: "application/json" } : {}),
           },
         }),
@@ -218,7 +248,9 @@ async function callGeminiWaterfall(
 
       const text = response.text;
       if (!text || typeof text !== "string") {
-        throw new Error(`Gemini (${model}) returned empty content`);
+        throw new Error(
+          `Gemini (${model}) returned empty content after ${Date.now() - startedAt}ms`
+        );
       }
 
       return { text, model };
@@ -242,7 +274,9 @@ export async function callLLM(options: CallLLMOptions): Promise<CallLLMResult> {
   for (const provider of providerOrder) {
     if (provider === "ilmu") {
       const ilmuModel =
-        options.provider === "ilmu" ? options.model || DEFAULT_ILMU_MODEL : DEFAULT_ILMU_MODEL;
+        options.provider === "ilmu"
+          ? options.model || DEFAULT_ILMU_MODEL
+          : DEFAULT_ILMU_MODEL;
       attemptedModels.push(`ilmu:${ilmuModel}`);
       try {
         const res = await callILMU(
@@ -254,14 +288,18 @@ export async function callLLM(options: CallLLMOptions): Promise<CallLLMResult> {
         );
         return { text: res.text, provider: "ilmu", model: res.model };
       } catch (err) {
-        errors.push(err instanceof Error ? err.message : String(err));
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn(`[callLLM] ${msg}`);
+        errors.push(msg);
       }
     } else {
       try {
         const res = await callGeminiWaterfall(options, timeoutMs, attemptedModels);
         return { text: res.text, provider: "gemini", model: res.model };
       } catch (err) {
-        errors.push(err instanceof Error ? err.message : String(err));
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn(`[callLLM] ${msg}`);
+        errors.push(msg);
       }
     }
   }
@@ -284,6 +322,8 @@ export function extractJsonObject(raw: string): unknown {
     if (start !== -1 && end !== -1 && end > start) {
       return JSON.parse(candidate.slice(start, end + 1));
     }
-    throw new Error("Could not extract valid JSON object from LLM response");
+    throw new Error(
+      `Could not extract valid JSON object from LLM response: ${candidate.slice(0, 200)}`
+    );
   }
 }
