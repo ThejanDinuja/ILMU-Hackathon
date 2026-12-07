@@ -1,0 +1,44 @@
+// Database schema (PROJECT_BRIEF_v3_1, Section 4). Owner: Harneil.
+// Mirrors the Item type in /shared/types.ts. Enum-like fields are plain strings;
+// the API routes validate them (lib/items.ts).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // Supabase transaction pooler (port 6543, ?pgbouncer=true)
+  directUrl = env("DIRECT_URL")   // Supabase session pooler (port 5432), used by db push / migrations
+}
+
+model Item {
+  id           String    @id
+  name         String
+  category     String
+  tier         String
+  quantity     Float
+  unit         String
+  storage      String
+  // Calendar dates in Malaysia time, stored as "YYYY-MM-DD" text so no timezone can shift them.
+  purchaseDate String
+  expiryDate   String
+  dateSource   String
+  status       String    @default("active")
+  outcomeAt    DateTime?
+  foodkeeperId Int?
+  barcode      String?
+  imageUrl     String?
+  createdAt    DateTime  @default(now())
+
+  @@index([status, expiryDate])
+  @@index([status, outcomeAt])
+}
+
+model PushSubscription {
+  endpoint       String   @id
+  expirationTime Float?
+  p256dh         String?
+  auth           String?
+  createdAt      DateTime @default(now())
+}
