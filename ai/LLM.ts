@@ -20,7 +20,7 @@ export interface CallLLMResult {
   model: string;
 }
 
-const DEFAULT_TIMEOUT_MS = 12_000;
+const DEFAULT_TIMEOUT_MS = 9_000;
 const DEFAULT_ILMU_BASE_URL = "https://api.ilmu.ai/anthropic";
 const DEFAULT_ILMU_MODEL = process.env.ILMU_MODEL || "ilmu-glm-5.3";
 
@@ -30,6 +30,22 @@ const DEFAULT_GEMINI_WATERFALL = [
   "gemini-3.5-flash-lite",
   "gemma-4-31b-it",
 ] as const;
+
+function sanitizeHeaderValue(value: string): string {
+  return value.replace(/[\r\n]+/g, "").trim();
+}
+
+function formatCause(err: unknown): string {
+  if (!(err instanceof Error) || !err.cause) return "";
+  const cause = err.cause as { code?: string; message?: string };
+  if (cause.code && cause.message) {
+    return ` [${cause.code}: ${cause.message}]`;
+  }
+  if (cause.code) {
+    return ` [${cause.code}]`;
+  }
+  return ` [${String(err.cause)}]`;
+}
 
 function getGeminiWaterfall(explicitModel?: string): string[] {
   const envList = process.env.GEMINI_MODELS
@@ -74,63 +90,50 @@ async function callILMU(
   options: CallLLMOptions,
   timeoutMs: number
 ): Promise<{ text: string; model: string }> {
-  const apiKey = process.env.ILMU_API_KEY?.trim();
-  if (!apiKey) {
+  const rawKey = process.env.ILMU_API_KEY;
+  if (!rawKey) {
     throw new Error("ILMU_API_KEY is not configured");
   }
+  const apiKey = sanitizeHeaderValue(rawKey);
+  if (!apiKey) {
+    throw new Error("ILMU_API_KEY is empty after sanitization");
+  }
 
-  const model = options.model?.trim() || DEFAULT_ILMU_MODEL;
-  const baseUrl = (
-    process.env.ILMU_BASE_URL?.trim() || DEFAULT_ILMU_BASE_URL
+  const model = sanitizeHeaderValue(options.model || DEFAULT_ILMU_MODEL);
+  const baseUrl = sanitizeHeaderValue(
+    process.env.ILMU_BASE_URL || DEFAULT_ILMU_BASE_URL
   ).replace(/\/+$/, "");
   const isAnthropicEndpoint = baseUrl.endsWith("/anthropic");
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-  try {
-    if (isAnthropicEndpoint) {
-      const response = await fetch(`${baseUrl}/v1/messages`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "User-Agent": "Mozilla/5.0 PantryPal/1.0",
+    ...(isAnthropicEndpoint
+      ? {
           "x-api-key": apiKey,
           "anthropic-version": "2023-06-01",
-        },
-        body: JSON.stringify({
-          model,
-          max_tokens: 2048,
-          temperature: options.temperature ?? 0.2,
-          system: options.systemPrompt,
-          messages: [{ role: "user", content: options.userPrompt }],
+        }
+      : {
+          Authorization: `Bearer ${apiKey}`,
         }),
-        signal: controller.signal,
-      });
+  };
 
-      if (!response.ok) {
-        const errBody = await response.text().catch(() => "");
-        throw new Error(
-          `ILMU (${model}) HTTP ${response.status}: ${errBody.slice(0, 300)}`
-        );
-      }
+  const url = isAnthropicEndpoint
+    ? `${baseUrl}/v1/messages`
+    : `${baseUrl}/chat/completions`;
 
-      const data = (await response.json()) as {
-        content?: Array<{ type?: string; text?: string }>;
-      };
-      const text = data.content?.find((c) => c.type === "text")?.text;
-      if (!text) {
-        throw new Error(`ILMU (${model}) returned empty content`);
-      }
-      return { text, model };
-    }
-
-    const response = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
+  const body = isAnthropicEndpoint
+    ? JSON.stringify({
+        model,
+        max_tokens: 2048,
+        temperature: options.temperature ?? 0.2,
+        system: options.systemPrompt,
+        messages: [{ role: "user", content: options.userPrompt }],
+      })
+    : JSON.stringify({
         model,
         temperature: options.temperature ?? 0.2,
         ...(options.jsonMode ? { response_format: { type: "json_object" } } : {}),
@@ -138,9 +141,21 @@ async function callILMU(
           { role: "system", content: options.systemPrompt },
           { role: "user", content: options.userPrompt },
         ],
-      }),
-      signal: controller.signal,
-    });
+      });
+
+  try {
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: "POST",
+        headers,
+        body,
+        signal: controller.signal,
+      });
+    } catch (fetchErr) {
+      const msg = fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
+      throw new Error(`ILMU (${model}) fetch to ${url} failed: ${msg}${formatCause(fetchErr)}`);
+    }
 
     if (!response.ok) {
       const errBody = await response.text().catch(() => "");
@@ -150,14 +165,19 @@ async function callILMU(
     }
 
     const data = (await response.json()) as {
+      content?: Array<{ type?: string; text?: string }>;
       choices?: Array<{ message?: { content?: string | null } }>;
     };
-    const content = data.choices?.[0]?.message?.content;
-    if (!content || typeof content !== "string") {
+
+    const text = isAnthropicEndpoint
+      ? data.content?.find((c) => c.type === "text")?.text
+      : data.choices?.[0]?.message?.content;
+
+    if (!text || typeof text !== "string") {
       throw new Error(`ILMU (${model}) returned empty content`);
     }
 
-    return { text: content, model };
+    return { text, model };
   } finally {
     clearTimeout(timer);
   }
