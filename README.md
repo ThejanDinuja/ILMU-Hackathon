@@ -98,4 +98,4 @@ USDA FSIS FoodKeeper (public domain): 661 product entries, 612 with at least one
 - Jayden: team lead, barcode and date scanning
 - Thejan: AI, notifications, deployment
 - Harneil: backend, data, expiry logic
-- Kaung: frontend
+- Kaung: frontend, PWA and UI design
