@@ -13,7 +13,6 @@ const ITEM_IMAGES: Array<{ keywords: string[]; src: string }> = [
   { keywords: ["beef", "steak"], src: "/items/beef.jpg" },
   { keywords: ["fish", "salmon", "tuna"], src: "/items/fish.jpg" },
   { keywords: ["cheese"], src: "/items/cheese.jpg" },
-  { keywords: ["apple", "banana", "berry", "fruit"], src: "/items/fruit.jpg" },
 ];
 
 function getImageSrc(name: string): string | null {
