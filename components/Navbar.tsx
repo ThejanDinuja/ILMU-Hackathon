@@ -1,11 +1,17 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useUser } from "@auth0/nextjs-auth0/client";
 import { Leaf, LogIn, LogOut, Plus } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 import { NotificationButton } from "./NotificationButton";
+
+type AuthUser = {
+  name?: string;
+  email?: string;
+  picture?: string;
+};
 
 const NAV_LINKS = [
   { href: "/", label: "Pantry" },
@@ -17,7 +23,26 @@ const NAV_LINKS = [
 
 export function Navbar() {
   const pathname = usePathname();
-  const { user, isLoading } = useUser();
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/auth/profile")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: AuthUser | null) => {
+        if (!cancelled) setUser(data);
+      })
+      .catch(() => {
+        if (!cancelled) setUser(null);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const displayName = user?.name || user?.email || "Account";
   const initials = displayName

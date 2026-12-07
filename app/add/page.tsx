@@ -156,6 +156,9 @@ export default function AddItemPage() {
         barcode,
       });
       router.push("/");
+      setTimeout(() => {
+        if (window.location.pathname === "/add") window.location.assign("/");
+      }, 2000);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save item");
       setSaving(false);
